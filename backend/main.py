@@ -9,17 +9,23 @@ from sqlalchemy.orm import Session
 from backend.config import settings
 from backend.database import Base, engine, get_db
 from backend.models import ScanRecord
+
 from backend.schemas import (
     HistoryItem,
     ScanResult,
     URLScanRequest,
+    EmailScanRequest,
 )
+
 from backend.detection.url_detector import analyze_url
+from backend.detection.email_detector import analyze_email
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
     Base.metadata.create_all(bind=engine)
+
     yield
 
 
@@ -45,6 +51,7 @@ app.add_middleware(
 
 @app.get("/")
 def root():
+
     return {
         "project": settings.APP_NAME,
         "version": settings.APP_VERSION,
@@ -55,6 +62,7 @@ def root():
 
 @app.get("/api/health")
 def health_check():
+
     return {
         "status": "healthy",
         "application": settings.APP_NAME,
@@ -62,28 +70,35 @@ def health_check():
     }
 
 
-@app.post("/api/scan/url", response_model=ScanResult)
+@app.post(
+    "/api/scan/url",
+    response_model=ScanResult
+)
 def scan_url(
     request: URLScanRequest,
     db: Session = Depends(get_db)
 ):
 
     try:
+
         result = analyze_url(request.url)
 
     except ValueError as exc:
+
         raise HTTPException(
             status_code=422,
             detail=str(exc)
         ) from exc
 
     except FileNotFoundError as exc:
+
         raise HTTPException(
             status_code=503,
             detail="URL detection model is not trained yet."
         ) from exc
 
     except Exception as exc:
+
         raise HTTPException(
             status_code=500,
             detail="URL analysis failed."
@@ -103,9 +118,69 @@ def scan_url(
     return result
 
 
-@app.get("/api/history", response_model=list[HistoryItem])
+@app.post(
+    "/api/scan/email",
+    response_model=ScanResult
+)
+def scan_email(
+    request: EmailScanRequest,
+    db: Session = Depends(get_db)
+):
+
+    try:
+
+        result = analyze_email(
+            sender=request.sender,
+            subject=request.subject,
+            body=request.body
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc)
+        ) from exc
+
+    except FileNotFoundError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Email detection model is not trained yet."
+        ) from exc
+
+    except Exception as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Email analysis failed."
+        ) from exc
+
+    # Do not store the original email content.
+    record = ScanRecord(
+        scan_type="email",
+        input_preview="[Email content not stored]",
+        risk_score=result["risk_score"],
+        risk_level=result["risk_level"],
+        verdict=result["verdict"]
+    )
+
+    db.add(record)
+    db.commit()
+
+    return result
+
+
+@app.get(
+    "/api/history",
+    response_model=list[HistoryItem]
+)
 def get_scan_history(
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(
+        default=20,
+        ge=1,
+        le=100
+    ),
     db: Session = Depends(get_db)
 ):
 
@@ -118,7 +193,9 @@ def get_scan_history(
 
 
 @app.get("/api/stats")
-def get_statistics(db: Session = Depends(get_db)):
+def get_statistics(
+    db: Session = Depends(get_db)
+):
 
     total_scans = db.query(
         func.count(ScanRecord.id)
@@ -144,10 +221,12 @@ def get_statistics(db: Session = Depends(get_db)):
 
     return {
         "total_scans": total_scans,
+
         "scans_by_type": {
             scan_type: count
             for scan_type, count in type_results
         },
+
         "risk_distribution": {
             risk_level: count
             for risk_level, count in risk_results
