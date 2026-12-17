@@ -41,7 +41,11 @@ class MessageScanRequest(BaseModel):
 
 class ScanResult(BaseModel):
 
-    scan_type: Literal["url", "email", "message"]
+    scan_type: Literal[
+        "url",
+        "email",
+        "message"
+    ]
 
     verdict: str
 
