@@ -1,7 +1,7 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -9,12 +9,16 @@ from sqlalchemy.orm import Session
 from backend.config import settings
 from backend.database import Base, engine, get_db
 from backend.models import ScanRecord
-from backend.schemas import HistoryItem
+from backend.schemas import (
+    HistoryItem,
+    ScanResult,
+    URLScanRequest,
+)
+from backend.detection.url_detector import analyze_url
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create database tables when the application starts.
     Base.metadata.create_all(bind=engine)
     yield
 
@@ -30,8 +34,6 @@ app = FastAPI(
 )
 
 
-# Allow the React development server to communicate
-# with the FastAPI backend.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.FRONTEND_ORIGINS,
@@ -60,19 +62,59 @@ def health_check():
     }
 
 
+@app.post("/api/scan/url", response_model=ScanResult)
+def scan_url(
+    request: URLScanRequest,
+    db: Session = Depends(get_db)
+):
+
+    try:
+        result = analyze_url(request.url)
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc)
+        ) from exc
+
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="URL detection model is not trained yet."
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="URL analysis failed."
+        ) from exc
+
+    record = ScanRecord(
+        scan_type="url",
+        input_preview=request.url[:250],
+        risk_score=result["risk_score"],
+        risk_level=result["risk_level"],
+        verdict=result["verdict"]
+    )
+
+    db.add(record)
+    db.commit()
+
+    return result
+
+
 @app.get("/api/history", response_model=list[HistoryItem])
 def get_scan_history(
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db)
 ):
-    records = (
+
+    return (
         db.query(ScanRecord)
         .order_by(ScanRecord.created_at.desc())
         .limit(limit)
         .all()
     )
-
-    return records
 
 
 @app.get("/api/stats")
