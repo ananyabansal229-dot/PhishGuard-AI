@@ -1,0 +1,41 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Machine learning models
+*.pkl
+*.joblib
+
+# Frontend
+node_modules/
+dist/
+
+# Testing
+.pytest_cache/
+.coverage
+
+# Logs
+*.log
+
+# Editor
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
