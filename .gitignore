@@ -39,3 +39,23 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Machine Learning Models
+*.joblib
+*.pkl
+
+# Private datasets
+datasets/*.csv
+
+# Database
+*.db
+
+# IDE
+.vscode/
+.idea/
