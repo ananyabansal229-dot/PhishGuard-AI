@@ -21,6 +21,7 @@ from backend.schemas import (
 from backend.detection.url_detector import analyze_url
 from backend.detection.email_detector import analyze_email
 from backend.detection.message_detector import analyze_message
+from backend.risk.risk_engine import assess_result
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -82,7 +83,9 @@ def scan_url(
 
     try:
 
-        result = analyze_url(request.url)
+        result = assess_result(
+    analyze_url(request.url)
+)
 
     except ValueError as exc:
 
@@ -130,11 +133,13 @@ def scan_email(
 
     try:
 
-        result = analyze_email(
-            sender=request.sender,
-            subject=request.subject,
-            body=request.body
-        )
+        result = assess_result(
+    analyze_email(
+        sender=request.sender,
+        subject=request.subject,
+        body=request.body
+    )
+)
 
     except ValueError as exc:
 
@@ -183,9 +188,9 @@ def scan_message(
 
     try:
 
-        result = analyze_message(
-            request.message
-        )
+        result = assess_result(
+    analyze_message(request.message)
+)
 
     except ValueError as exc:
 
