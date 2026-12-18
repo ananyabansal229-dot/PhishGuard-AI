@@ -39,6 +39,7 @@ class MessageScanRequest(BaseModel):
     )
 
 
+
 class ScanResult(BaseModel):
 
     scan_type: Literal[
@@ -54,13 +55,23 @@ class ScanResult(BaseModel):
         le=100
     )
 
-    risk_level: str
+    risk_level: Literal[
+        "Low",
+        "Medium",
+        "High",
+        "Critical"
+    ]
+
+    is_flagged: bool
 
     reasons: list[str] = Field(
         default_factory=list
     )
 
     recommendation: str
+
+    assessment_version: str
+
 
 
 class HistoryItem(BaseModel):
