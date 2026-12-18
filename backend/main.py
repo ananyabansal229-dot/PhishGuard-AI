@@ -15,11 +15,12 @@ from backend.schemas import (
     ScanResult,
     URLScanRequest,
     EmailScanRequest,
+    MessageScanRequest,
 )
 
 from backend.detection.url_detector import analyze_url
 from backend.detection.email_detector import analyze_email
-
+from backend.detection.message_detector import analyze_message
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -166,6 +167,58 @@ def scan_email(
     )
 
     db.add(record)
+    db.commit()
+
+    return result
+
+
+@app.post(
+    "/api/scan/message",
+    response_model=ScanResult
+)
+def scan_message(
+    request: MessageScanRequest,
+    db: Session = Depends(get_db)
+):
+
+    try:
+
+        result = analyze_message(
+            request.message
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc)
+        ) from exc
+
+    except FileNotFoundError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Message detection model is not trained yet."
+        ) from exc
+
+    except Exception as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Message analysis failed."
+        ) from exc
+
+    # Do not store the original message.
+    record = ScanRecord(
+        scan_type="message",
+        input_preview="[Message content not stored]",
+        risk_score=result["risk_score"],
+        risk_level=result["risk_level"],
+        verdict=result["verdict"]
+    )
+
+    db.add(record)
+
     db.commit()
 
     return result
